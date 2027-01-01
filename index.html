@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beer pairing test</title>
+<meta name="claude:search" content="A food-to-beer pairing prototype for the Yard House menu in Elk Grove. Pick a dish and it draws two filled beer glasses: a Safe Pick from the styles you love and an Adventure Pick from styles you have not ruled out, each with a reason and a backup. Includes taste settings, a strength limit, ratings and a whole-menu view. Green, foam and coral, like a beer mat. Also known as a beer sommelier or beer recommender.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- These lines let a phone install the page like an app -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Beer Pairing">
+<meta name="theme-color" content="#14573a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@800&family=Sofia+Sans:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--field:light-dark(#14573a,#0b3020);--foam:#fbfdf3;--bg:light-dark(#ffffff,#07160f);--ink:light-dark(#0e2a1c,#e9f3e6);--soft:light-dark(#4b6155,#a5bcae);--safe:light-dark(#eaf3da,#1b3a28);--adv:light-dark(#ff9f87,#74301f);--line:light-dark(#c9d8c8,#25402f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Sofia Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px)}
+.band{padding:clamp(22px,4vw,52px) max(5vw,16px)}.in{max-width:1120px;margin:auto}
+button,select{font:inherit;color:inherit;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--field);color:var(--foam)}
+.top .sub{margin:4px 0 16px;opacity:.85}
+.choose{display:flex;gap:10px;flex-wrap:wrap}
+.choose{align-items:center}.choose label{flex:1;font-weight:600}
+#dish{flex:1 0 100%;font-size:17px;font-weight:800;padding:10px 14px;border:0;border-radius:10px;background:var(--foam);color:#0e2a1c}
+#next{flex:0 0 auto;padding:0 18px;border:2px solid var(--foam);border-radius:10px;background:none;font-weight:600}
+#read{margin:12px 0 18px}#read b{font-weight:800}
+.two{display:grid;gap:14px}
+.two article{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px 16px;padding:16px 16px 16px 12px;border-radius:14px;background:var(--safe);color:var(--ink);align-items:start}
+.two .adv{background:var(--adv)}
+.two svg{width:100%;height:auto;display:block}
+.two h2{font:800 16px/1.2 "Sofia Sans",sans-serif;margin-bottom:6px}
+.two h3{font-size:clamp(28px,4vw,38px)}
+.two p{margin:6px 0 0}.two .meta{font-weight:600}
+.rate{grid-column:1/-1;display:flex;gap:8px;margin:4px 0 0 4px;align-self:end}
+.rate button{flex:1;padding:0 14px;border:1.5px solid currentColor;border-radius:22px;background:none;font-weight:600}
+.rate [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(min-width:820px){.two{grid-template-columns:1fr 1fr}.two article{grid-template-columns:150px minmax(0,1fr);padding:28px 26px 28px 20px}}
+</style>
+<header class="top band"><div class="in">
+  <h1>What beer goes with your food?</h1>
+  <p class="sub">Yard House, Elk Grove (unofficial)</p>
+  <div class="choose">
+    <label for="dish">I'm having the</label>
+    <button id="next" type="button">Shuffle</button>
+    <select id="dish"></select>
+  </div>
+  <p id="read" aria-live="polite"></p>
+  <div id="out" class="two" aria-live="polite"></div>
+</div></header>
+
+<style>
+.taste h2,.menu h2{font-size:clamp(28px,4vw,38px)}
+.taste p,.menu p{max-width:66ch;color:var(--soft);margin:6px 0 16px}
+fieldset{border:0;margin:0;padding:0}
+#fams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:0 36px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}
+.row legend,.row .nm{float:left;font-weight:600;padding:0}
+.seg{display:flex;flex:none;border:1.5px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg label{position:relative;display:grid;place-items:center;min-height:44px;padding:0 13px;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.seg label:has(:checked){background:var(--field);color:var(--foam);font-weight:800}
+.seg label:has(:focus-visible){outline:3px solid #d99a00;outline-offset:-3px}
+.str{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}.str .seg label{padding:0 11px}
+</style>
+<section class="taste band"><div class="in">
+  <h2>Your taste</h2>
+  <p>Safe Picks come only from styles you love. Adventure Picks come from the ones marked OK. Skipped styles never show up.</p>
+  <div id="fams"></div>
+  <div class="str"><span class="nm" id="strl"><b>Strength</b></span><div class="seg" id="str" role="radiogroup" aria-labelledby="strl"></div></div>
+</div></section>
+
+<style>
+.menu{background:var(--safe)}
+.menu .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+#copy{padding:0 18px;border:0;border-radius:10px;background:var(--field);color:var(--foam);font-weight:600}
+#all{columns:2 340px;column-gap:36px}
+#all h3{font-size:24px;margin:18px 0 4px;break-after:avoid}
+#all button{display:block;width:100%;text-align:left;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;break-inside:avoid}
+#all b{display:block}#all span{font-size:15px;color:var(--soft)}
+.foot{font-size:14px}
+</style>
+<section class="menu band"><div class="in">
+  <h2>The whole menu at once</h2>
+  <p>Each line shows the Safe Pick, then the Adventure Pick. Tap a dish to see why.</p>
+  <div class="bar"><button id="copy" type="button">Copy my ratings</button><span id="cnt" aria-live="polite"></span></div>
+  <div id="all"></div>
+  <p class="foot">Beers come from the list on yardhouse.com, read December 30, 2026. That list is the same for every location, so Elk Grove's taps may differ. Dishes come from the Elk Grove online menu. Flavor scores are estimates by style, not tasting notes.</p>
+</div></section>
+
+<script>
+{
+/* ---------- DATA ---------- */
+// Style families. "none" = nothing of that style is on the list today.
+const FAM={ipa:'IPA and pale ale',stout:'Stout',porter:'Porter (none listed)',lager:'Lager and pilsner',wheat:'Wheat beer',belgian:'Strong Belgian',amber:'Amber and red ale',brown:'Brown ale',blonde:'Blonde and Kölsch',sour:'Sour',fruit:'Fruit beer',cider:'Cider'};
+
+// name | family | style | ABV | origin | scores 0-9 | colour | glass
+// scores in order: bitter, citrus/fruit, roast, malt, sweet, tart, yeast spice, weight
+const BEERS=`Dogfish Head Grateful Dead Juicy Pale Ale|ipa|Hazy pale ale|5.3|Milton, DE|36023002|f2b233|pint
+House Hazy IPA|ipa|Hazy IPA|6.9|Fort Collins, CO|48023004|f0a92b|pint
+New Belgium VooDoo Juicy Haze|ipa|Hazy IPA|7.5|Fort Collins, CO|48024005|f3b53a|pint
+Ommegang Neon Rainbows|ipa|Hazy IPA|6.7|Cooperstown, NY|37024004|f5bd45|pint
+Sierra Nevada Hazy Little Thing|ipa|Hazy IPA|6.7|Chico, CA|47033004|efa82c|pint
+Bell's Two Hearted IPA|ipa|IPA|7.0|Kalamazoo, MI|66042005|e08e1f|pint
+Deschutes Fresh Haze IPA|ipa|Hazy IPA|6.5|Bend, OR|38034004|f4b43c|pint
+Dogfish Head 60 Minute|ipa|IPA|6.0|Milton, DE|65042004|dd8f22|pint
+House IPA|ipa|IPA|6.2|Escondido, CA|75031004|dc8c1e|pint
+Lagunitas India Pale Ale|ipa|IPA|6.2|Petaluma, CA|64053004|d4801c|pint
+New Belgium Voodoo Ranger|ipa|IPA|7.0|Fort Collins, CO|67022004|e79a25|pint
+Stone IPA|ipa|IPA|6.9|Escondido, CA|85031004|e0951f|pint
+Boulevard Space Camper Juice Nova Superstellar IPA|ipa|Imperial IPA|9.0|Kansas City, MO|59035007|f0a42a|pint
+Elysian Space Dust|ipa|Imperial IPA|8.2|Seattle, WA|87033006|e8a02a|pint
+Stone Delicious|ipa|Gluten-reduced IPA|7.7|Escondido, CA|77021004|e9a32c|pint
+Samuel Adams Just The Haze|ipa|Alcohol-free IPA|0.5|Boston, MA|46023002|f1b03a|pint
+Guinness Stout|stout|Dry stout|4.2|Ireland|40731103|1d0f0a|pint
+Left Hand Nitro Milk Stout|stout|Sweet stout|6.0|Longmont, CO|20757006|1f100b|pint
+New Holland Dragon's Milk|stout|Imperial stout|11.0|Holland, MI|20877009|170b08|goblet
+Guinness 0.0|stout|Alcohol-free stout|0.0|Ireland|40732102|1d0f0a|pint
+Baptist Wit|wheat|White ale|5.0|Belgium|15012162|f6d774|tall
+Blue Moon|wheat|White ale|5.4|Golden, CO|16024043|efb950|tall
+House Belgian White|wheat|White ale|5.1|Escondido, CA|14013173|f5d36c|tall
+Weihenstephaner Hefe Weissbier|wheat|Hefeweizen|5.4|Germany|13033074|eebb4d|tall
+Founders Nitro Rubaeus|fruit|Raspberry beer|5.7|Grand Rapids, MI|15016404|c4304b|tall
+Golden Road Mango Cart|fruit|Mango wheat beer|4.0|Los Angeles, CA|16014101|f7c74a|tall
+Stupid Silly Sour|sour|Belgian sour|5.5|Belgium|13133813|7a2a18|goblet
+Petrus Passion Fruit Sour|sour|Belgian sour|7.3|Belgium|16014814|efae3a|goblet
+Cigar City Maduro Brown|brown|American brown ale|5.5|Tampa, FL|20474004|4a2412|pint
+New Belgium Fat Tire|amber|Amber ale|5.2|Fort Collins, CO|31163013|c8701c|pint
+Cigar City Aruba Red|amber|Red ale|5.5|Tampa, FL|31164003|a9451b|pint
+Gaffel Kölsch|blonde|Kölsch|4.8|Germany|31021001|f4d25c|tall
+Kona Big Wave Golden|blonde|Blonde ale|4.4|Kailua Kona, HI|23023001|f3c950|pint
+House Honey Blonde|blonde|Honey blonde ale|4.9|Escondido, CA|11025002|f2c44a|pint
+Delirium Tremens|belgian|Belgian golden|8.5|Belgium|34033175|f1c552|goblet
+House Belgian Golden|belgian|Belgian golden|10.5|Belgium|35045067|edb840|goblet
+Chimay Cinq Cents (White)|belgian|Belgian tripel|8.0|Belgium|43032075|e8a63a|goblet
+Piraat 7|belgian|Belgian tripel|7.0|Belgium|43034065|eab043|goblet
+House Belgian Amber Tripel|belgian|Belgian amber tripel|9.0|Belgium|32175067|b85f1c|goblet
+Chimay Blue Grande Réserve|belgian|Belgian strong dark|9.0|Belgium|22285067|4d2212|goblet
+Gulden Draak|belgian|Belgian strong dark|10.5|Belgium|22287059|63301a|goblet
+Petrus Cherry Chocolate Nitro Quad|belgian|Belgian quadrupel|8.5|Belgium|14578138|3d140f|goblet
+Angry Orchard Crisp Apple|cider|Apple cider|5.0|Walden, NY|04006302|f0c255|pint
+Woodchuck Blueberry Cider|cider|Blueberry cider|5.0|Middlebury, VT|05007302|b05a78|pint
+Woodchuck Pineapple Cider|cider|Pineapple cider|5.5|Middlebury, VT|06007302|f6d566|pint
+Bud Light|lager|Light lager|4.2|St. Louis, MO|10011000|f7e08a|pint
+Coors Light|lager|Light lager|4.2|Golden, CO|10011000|f7e08a|pint
+Corona Premier|lager|Light lager|4.0|Mexico|10011000|f7e08a|pint
+Garage Beer Lime|lager|Lime light lager|4.0|Columbus, OH|13011100|f7e08a|pint
+House Lager 125|lager|Light lager|4.0|Escondido, CA|10011000|f7e08a|pint
+Michelob Ultra|lager|Light lager|4.2|St. Louis, MO|10010000|f8e393|pint
+Miller Lite|lager|Light lager|4.2|Milwaukee, WI|20021000|f6dc80|pint
+Dos Equis Lager|lager|Pale lager|4.2|Mexico|20022001|f4d464|pint
+Modelo Especial|lager|Pale lager|4.4|Mexico|20032002|f2cc55|pint
+Pacifico|lager|Pale lager|4.5|Mexico|20022001|f4d464|pint
+Peroni|lager|Pale lager|4.7|Italy|30021001|f4d464|pint
+Sapporo|lager|Pale lager|4.9|Japan|30021001|f4d464|pint
+Stella Artois|lager|Pale lager|5.0|Belgium|30022002|f3d05c|goblet
+Stone Buenaveza|lager|Salt and lime lager|4.7|Escondido, CA|13021201|f4d464|pint
+House Give 'Em Helles|lager|Helles lager|4.9|Germany|20043002|f1c850|tall
+Bavik Super Pils|lager|Pilsner|5.2|Belgium|50031002|f1cc58|tall
+House Golden Pilsner|lager|Pilsner|4.8|Fort Collins, CO|40032002|f1cc58|tall
+Paulaner Pils|lager|Pilsner|4.8|Germany|50031001|f3d264|tall
+Samuel Adams Boston Lager|lager|Vienna lager|4.9|Boston, MA|40053003|cf7f22|pint
+Hacker-Pschorr Dunkel|lager|Dark lager|5.0|Germany|20374003|5a2c14|tall
+Daura Damm|lager|Gluten-reduced lager|5.4|Spain|30032003|efc24a|pint
+Stiegl Radler Grapefruit|lager|Grapefruit radler, lager base|2.5|Austria|16016300|f7c56a|tall
+Athletic Atlética NA Mexican-style Copper|lager|Alcohol-free copper|0.5|Stratford, CT|20042001|c97a2a|pint
+Heineken 0.0|lager|Alcohol-free lager|0.0|Netherlands|20022001|f4d870|pint`.split('\n').map(l=>{
+  const [name,fam,style,abv,from,s,col,glass]=l.split('|'),[b,c,r,m,s2,t,y,w]=[...s].map(n=>n/9);
+  return{name,fam,style,abv:+abv,from,b,c,r,m,s:s2,t,y,w,col:'#'+col,glass};
+});
+
+// Dish flavours, 0-9. H heat, R rich, F fried/salty, S sweet glaze, U char/savoury, E earthy,
+// D delicate, A tomato/citrus tang, K smoke, L bleu cheese, N dessert, C chocolate
+const MENU={
+'Starters':`Spicy za'atar hummus:H5D3E2F2|Poke nachos:H3F5D4S3U3|Chicken nachos:H4R7F4|Blackened ahi sashimi:H3D6U4|Spicy tuna stack:H5D5U3|Fried calamari:F7H3D3A3|Onion ring tower:F9R5H2|Classic sliders:R7U6F2|Jumbo Bavarian pretzel:F6R5U2|Firecracker shrimp:H6F6S5|Miguel's queso dip:R8H4F3|Chicken lettuce wraps:S5H4D3U3|Four cheese spinach dip:R9F3|Hot & spicy edamame:H6D4|Steamed edamame:D7F2|Guac & chips:R4F4D3H2|Shiitake garlic noodles:E7R5U4|Crispy Brussels sprouts:H4F5E4S3|Parm truffle fries:F7E6R4|Sweet potato fries:F6S6|Wisconsin fried cheese curds:F8R7S3H2|Hand-battered chicken tenders:F8R5S3|Cali roll stack:D7S4U2|Creamy chicken tortilla soup:R6H4U2|Tomato bisque:A7R5|Traditional Caesar:R4D5U3|House salad:D7A4|Kale & romaine Caesar:D5E4R3S2`,
+'Wings (by sauce)':`Buffalo wings:H7F6R5A3|Korean chili garlic wings:H6S5F5U2|BBQ wings:S6K6F5R5|Whiskey black pepper wings:S5F5U4H2|Lemon pepper wings:F6R5A4`,
+'Sandwiches':`Nashville hot chicken sandwich:H8F6R5|Grilled chicken & avocado sandwich:U4R4D3H2|Stacked turkey club:K3R5D3U2|"Everything-crusted" ahi tuna sandwich:U5D4E4|Korean BBQ cheesesteak:H5U6R7S3|House cheesesteak:U6R8|Grilled cheese & tomato bisque:R7A6`,
+'Burgers and tacos':`Two pepper jack burger:H6R7U6|Classic cheeseburger:R7U7|Truffle cheeseburger:R6U6E7S2|Kurobuta pork burger:S5U5H3R5K3|BBQ bacon cheddar burger:K7S5R7U6|Whiskey & aged white cheddar burger:S5U7R6E4|Bleu cheese & bacon burger:L8R7U6K3|Mediterranean veggie burger:H3E4D3A3|Taco combo:H4U4D2A2`,
+'Pizzas':`Three cheese pizza:R6A5U2|Loaded pepperoni pizza:R6A5H3U5|Margherita pizza:A5D4R4|Buffalo chicken pizza:H7R6A2L3|Truffled mushroom pizza:E8R6U2|The Carnivore pizza:U7R7H4A4K2`,
+'Steaks and chops':`Korean ribeye:S5U8R6H3|Bone-in ribeye, 20 oz:U9R8|Filet mignon, 8 oz:U8R4|Steak bowl:U6E3H2|Thai grilled pork chop:H4S5U5|Spicy beef garlic noodles:H6U6R4`,
+'Chicken and pasta':`Maui pineapple chicken:S8D2U3|Cilantro lime chicken:D5A5U2|Orange chicken:S8F5A2|Nashville hot chicken & pancakes:H7S7F6|Chicken bowl:D4U3E3H2|Twisted fettuccine Alfredo:R8H4|Fettuccine Alfredo:R9D2|Fontina vodka penne:A6R7|Adult mac + cheese:R9E6K3`,
+'Seafood':`Spicy jambalaya:H8R5U4K2|Whiskey glazed salmon:S6U4R3|Mediterranean salmon:D5H3E2|Beer-battered fish & chips:F9D3R3|Sesame-crusted ahi tuna:U4D6|Shrimp bowl:D6H2U2|Lobster garlic noodles:R6D4E3U3`,
+'Salads':`Poke salad:D6H3S2|Ahi tuna crunchy salad:D6F2U2|Cobb salad:L5R5K3D3|Maui salmon salad:S5D6|BBQ chicken salad:K5S3D3H2`,
+'Sweets':`Whiskey caramel butter cake:N9R4|Oreo brookie:N8C8|S'mores brownie meltdown:N8C9|Cheesecake brûlée:N8R5`};
+const DISHES=Object.entries(MENU).flatMap(([cat,s])=>s.split('|').map(d=>{
+  const i=d.lastIndexOf(':'),f={};d.slice(i+1).replace(/([A-Z])(\d)/g,(_,k,v)=>f[k]=v/9);
+  return{cat,name:d.slice(0,i),f};
+}));
+const WORD={H:'spicy',R:'rich',F:'fried and salty',S:'sweet-glazed',U:'savory',E:'earthy',D:'light',A:'tangy',K:'smoky',L:'bleu cheese',N:'dessert-sweet',C:'chocolatey'};
+
+/* ---------- PAIRING RULES ---------- */
+// Each rule: how well a beer suits that flavour, and the sentence that explains it.
+const strong=b=>Math.max(0,(b.abv-5.5)/4.5);
+const RULE={
+H:[b=>1.1*b.s+.4*b.y+.3*b.c-1.1*b.b-1.1*strong(b), b=>b.s>.5?'Its sweetness cools the heat.':b.b<.5?'Low bitterness, so it won\'t fan the heat.':'']
+,R:[b=>.9*b.b+.8*b.t+.3*b.y+.2*b.c+.3*b.w, b=>b.t>.5?'Tartness cuts the richness.':b.b>.5?'Bitter hops cut the richness.':b.y>.5?'Lively fizz and spice lighten the richness.':b.w>.6?'Full-bodied enough for a rich dish.':b.b>.35?'Enough hops to balance the richness.':'']
+,F:[b=>.5*b.b+.5*b.c+.5*b.t+.3*b.y-.5*b.w-.2*b.r, b=>b.t>.5?'A tart sip resets your palate after salty, fried bites.':b.c>.4?'Bright fruit flavor refreshes after salty, fried bites.':b.b>.5?'Crisp hops clean up after salty, fried bites.':'']
+,S:[b=>.7*b.s+.7*b.m+.35*b.c-.5*b.b, b=>b.m>.45?'Caramel malt matches the sweet glaze.':b.c>.5?'Fruity flavor plays off the sweet glaze.':b.s>.5?'Sweet enough to keep up with the glaze.':'']
+,U:[b=>.8*b.m+.7*b.r+.3*b.b+.2*b.w, b=>b.r>.5?'Roasted malt echoes the savory, browned flavors.':b.m>.45?'Toasty malt echoes the savory, browned flavors.':b.b>.5?'Firm hops stand up to savory food.':'']
+,E:[b=>.9*b.m+.8*b.r+.2*b.y-.3*b.c, b=>b.r>.4?'Roasty depth suits earthy flavors.':b.m>.45?'Nutty malt suits earthy flavors.':'']
+,D:[b=>.7*b.c+.7*b.y-b.w-.9*b.r-.5*b.b-.6*strong(b), b=>b.w<.4&&b.r<.3?'Light enough to let the dish come through.':'']
+,A:[b=>.5*b.m+.45*b.c+.3*b.b-.4*b.r, b=>b.m>.45?'Malt softens the tang.':b.c>.5?'Citrus or fruit notes match the tang.':'']
+,K:[b=>.8*b.m+.6*b.r+.5*b.s, b=>b.r>.5?'Roast and smoke belong together.':b.m>.45?'Caramel malt suits the smoke.':'']
+,L:[b=>.7*b.b+.6*b.s+.4*b.w+.4*b.r, b=>b.b>.6||b.w>.6?'Bold enough for bleu cheese.':'']
+,N:[b=>1.3*b.s+.6*b.m+.6*b.w+.5*b.r-1.2*b.b, b=>b.s>.5?'Sweet enough to hold up to dessert.':'']
+,C:[b=>1.5*b.r+.5*b.s+.3*b.w-b.b, b=>b.r>.5?'Roasted malt tastes like dark chocolate.':'']};
+const CAP={any:'Any',7:'Under 7%',5:'Under 5%',free:'Alcohol-free'};
+
+function score(d,b,taste){
+  let total=0,sum=0;const parts=[];
+  for(const k in d.f){const v=d.f[k]*RULE[k][0](b);total+=v;sum+=d.f[k];parts.push([v,RULE[k][1](b),d.f[k]])}
+  total/=sum;
+  // close cousins of a style you skip start slightly behind
+  if(b.fam==='blonde'&&taste.lager==='skip')total-=.12;
+  if(b.fam==='brown'&&taste.porter==='skip')total-=.12;
+  const good=parts.filter(p=>p[0]>0&&p[1]).sort((x,y)=>y[0]-x[0]),main=good.filter(p=>p[2]>=.4);
+  const why=(main.length?main:good).slice(0,2).map(p=>p[1]);
+  return{b,total,why};
+}
+// Beers that suit everything start a little behind, so the pick is one that suits THIS dish.
+const NONE={},AVG=new Map(BEERS.map(b=>[b,DISHES.reduce((t,d)=>t+score(d,b,NONE).total,0)/DISHES.length]));
+// Near-ties take turns, so more of the list gets used. The same dish always gives the same answer.
+const hash=s=>[...s].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
+function rank(list,d,strongCost){
+  const l=list.map(x=>({...x,adj:x.total-.6*AVG.get(x.b)-strongCost*strong(x.b)})).sort((x,y)=>y.adj-x.adj);
+  const near=l.filter(x=>l[0].adj-x.adj<.1).length;
+  if(near>1)l.unshift(...l.splice(hash(d.name)%near,1));
+  return l;
+}
+function pair(d,taste,cap){
+  const ok=BEERS.filter(b=>taste[b.fam]!=='skip'&&(cap==='free'?b.abv<=.5:b.abv>.5&&(cap==='any'||b.abv<+cap)))
+    .map(b=>score(d,b,taste)).sort((x,y)=>y.total-x.total);
+  const love=ok.filter(x=>taste[x.b.fam]==='love'),rest=ok.filter(x=>taste[x.b.fam]!=='love');
+  const safeL=rank(love.length?love:ok,d,.5),safe=safeL[0];
+  let advL=(love.length?rest:[]).filter(x=>x!==safe);
+  if(!advL.length&&safe)advL=ok.filter(x=>x.b.fam!==safe.b.fam);
+  advL=rank(advL,d,.15);
+  return{safe,safe2:safeL[1],adv:advL[0],adv2:advL.find((x,i)=>i&&x.b.fam!==advL[0].b.fam)||advL[1]};
+}
+
+/* ---------- PAGE ---------- */
+const $=i=>document.getElementById(i),KEY='beer-pairing-v1';
+const st={dish:'Nashville hot chicken sandwich',cap:'any',rate:{},taste:{ipa:'love',stout:'love',porter:'skip',lager:'skip'}};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(st,o,{taste:{...st.taste,...o.taste},rate:o.rate||{}})}catch(e){}
+for(const f in FAM)st.taste[f]??='ok';
+if(!DISHES.some(d=>d.name===st.dish))st.dish=DISHES[0].name;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+const SHAPE={
+pint:['M16 14 29 222Q30 232 40 232H80Q90 232 91 222L104 14Z',222,30],
+tall:['M27 10C24 74 46 118 41 168 38 196 34 214 38 226 40 232 46 232 52 232H68C74 232 80 232 82 226 86 214 82 196 79 168 74 118 96 74 93 10Z',214,30],
+goblet:['M11 58C8 128 34 150 53 156L54 204C54 216 28 218 26 232H94C92 218 66 216 66 204L67 156C86 150 112 128 109 58Z',150,74]};
+let gid=0;
+function glass(b){
+  const [p,end,top]=SHAPE[b.glass],i='g'+(++gid),dark=b.r>.5;
+  return`<svg viewBox="0 0 120 240" role="img" aria-label="A glass of ${b.style.toLowerCase()}"><defs><clipPath id="${i}"><path d="${p}"/></clipPath></defs>
+<ellipse cx="62" cy="233" rx="46" ry="5" fill="#000" opacity=".18"/><path d="${p}" fill="#fff" opacity=".55"/>
+<g clip-path="url(#${i})"><rect y="${top}" width="120" height="${end-top}" fill="${b.col}"/><rect x="74" y="${top}" width="46" height="${end-top}" fill="#000" opacity=".13"/>
+${dark?'':[[44,.8],[58,.55],[50,.35],[70,.7],[64,.25]].map(([x,q])=>`<circle cx="${x}" cy="${top+(end-top)*q}" r="2.4" fill="#fff" opacity=".6"/>`).join('')}
+<rect y="${top-10}" width="120" height="20" fill="${dark?'#ead2ab':'#fffaf0'}"/>${[14,34,56,78,100].map((x,n)=>`<circle cx="${x}" cy="${top+(n%2?8:11)}" r="12" fill="${dark?'#ead2ab':'#fffaf0'}"/>`).join('')}
+<path d="M36 ${top+22}L42 ${end-14}" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".38"/></g>
+<path d="${p}" fill="none" stroke="#0e2a1c" stroke-width="3" stroke-linejoin="round" opacity=".75"/></svg>`;
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const find=n=>DISHES.find(d=>d.name===n);
+
+function card(cls,title,x,alt,d,note){
+  if(!x)return`<article class="${cls}"><div></div><div><h2>${title}</h2><p>Nothing on the list fits these settings. Mark another style OK or raise the strength limit.</p></div></article>`;
+  const b=x.b,r=st.rate[d.name+'|'+b.name],hot=(d.f.H||0)>.5&&b.b>.6;
+  return`<article class="${cls}">${glass(b)}<div><h2>${title}</h2><h3>${esc(b.name)}</h3><p class="meta">${b.style}, ${b.abv.toFixed(1)}%. ${esc(b.from)}</p>
+<p>${x.why.join(' ')||'The closest fit in the styles you allow.'}${hot?' Its hops may make the heat feel hotter.':''}${note||''}</p>
+${alt?`<p>Not on tap? Ask for <b>${esc(alt.b.name)}</b>.</p>`:''}</div>
+<div class="rate"><button type="button" data-b="${esc(b.name)}" data-v="1" aria-pressed="${r===1}">Good pick</button><button type="button" data-b="${esc(b.name)}" data-v="-1" aria-pressed="${r===-1}">Not for me</button></div></article>`;
+}
+function draw(){
+  const d=find(st.dish),p=pair(d,st.taste,st.cap);
+  $('dish').value=st.dish;
+  const tags=Object.entries(d.f).sort((a,b)=>b[1]-a[1]).filter(e=>e[1]>.3).slice(0,3).map(e=>`<b>${WORD[e[0]]}</b>`);
+  $('read').innerHTML='Main flavors: '+tags.join(', ')+'.';
+  const better=p.safe&&p.adv&&p.adv.total-p.safe.total>.18;
+  $('out').innerHTML=card('safe','Safe Pick',p.safe,p.safe2,d,better?' For this dish, the Adventure Pick is the closer match.':'')+card('adv','Adventure Pick',p.adv,p.adv2,d);
+}
+function drawAll(){
+  $('all').innerHTML=Object.keys(MENU).map(c=>`<h3>${c}</h3>`+DISHES.filter(d=>d.cat===c).map(d=>{const p=pair(d,st.taste,st.cap);
+    return`<button type="button" data-d="${esc(d.name)}"><b>${esc(d.name)}</b><span>${esc(p.safe?p.safe.b.name:'No match')}, then ${esc(p.adv?p.adv.b.name:'no match')}</span></button>`}).join('')).join('');
+}
+const count=()=>{const n=Object.keys(st.rate).length;$('cnt').textContent=n?n+(n===1?' pick rated':' picks rated'):'Rate a few picks first, then paste them to Claude to tune the rules.'};
+
+$('dish').innerHTML=Object.keys(MENU).map(c=>`<optgroup label="${c}">`+DISHES.filter(d=>d.cat===c).map(d=>`<option value="${esc(d.name)}">${esc(d.name)}</option>`).join('')+'</optgroup>').join('');
+$('fams').innerHTML=Object.entries(FAM).map(([k,n])=>`<div class="row"><span class="nm" id="l-${k}">${n}</span><div class="seg" role="radiogroup" aria-labelledby="l-${k}">${[['love','Love'],['ok','OK'],['skip','Skip']].map(([v,t])=>`<label><input type="radio" id="t-${k}-${v}" name="t-${k}" value="${v}" ${st.taste[k]===v?'checked':''}>${t}</label>`).join('')}</div></div>`).join('');
+$('str').innerHTML=['any','7','5','free'].map(v=>`<label><input type="radio" id="s-${v}" name="cap" value="${v}" ${st.cap===v?'checked':''}>${CAP[v]}</label>`).join('');
+
+$('dish').onchange=e=>{st.dish=e.target.value;save();draw()};
+$('next').onclick=()=>{let d;do d=DISHES[Math.floor(Math.random()*DISHES.length)].name;while(d===st.dish);st.dish=d;save();draw()};
+$('fams').onchange=e=>{st.taste[e.target.name.slice(2)]=e.target.value;save();draw();drawAll()};
+$('str').onchange=e=>{st.cap=e.target.value;save();draw();drawAll()};
+$('out').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=st.dish+'|'+b.dataset.b,v=+b.dataset.v;
+  if(st.rate[k]===v)delete st.rate[k];else st.rate[k]=v;
+  for(const o of b.parentNode.children)o.setAttribute('aria-pressed',st.rate[k]===+o.dataset.v);save();count()};
+$('all').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.dish=b.dataset.d;save();draw();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+$('copy').onclick=async()=>{const t=Object.entries(st.rate).map(([k,v])=>k.replace('|',' with ')+': '+(v>0?'good pick':'not for me')).join('\n');
+  if(!t)return count();
+  try{await navigator.clipboard.writeText(t);$('cnt').textContent='Copied. Paste it into the chat.'}catch(e){$('cnt').textContent=t}};
+draw();drawAll();count();
+// Keep a copy on the phone so the app opens with a weak signal
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
